@@ -835,14 +835,12 @@ const NAV=[
  ['plantation','Plantation','<path d="M12 21v-9"/><path d="M12 13c0-4-3-6-7-6 0 4 3 6 7 6z"/><path d="M12 15c0-3 2.5-5 6-5 0 3-2.5 5-6 5z"/>'],
  ['settings','Réglages','<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'],
  ['en_bilan','Bilan','<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'],
- ['en_chauffage','Chauffage','<path d="M12 3a3 3 0 0 0-3 3v8.5a4.5 4.5 0 1 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M12 10v7"/>'],
- ['en_ballon','Ballon','<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"/>'],
- ['en_pieces','Pièces','<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'],
+ ['en_maison','Maison','<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'],
  ['en_reglages','Réglages','<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'],
  ['en_cop','COP','<path d="M4 19V9M10 19V5M16 19v-8M22 19H2"/>'],
  ['home','Modules','<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>']
 ];
-const MOD_TABS={jardin:['today','garden','calendar','plantation','settings','home'],energie:['en_bilan','en_chauffage','en_ballon','en_pieces','en_reglages','home']};
+const MOD_TABS={jardin:['today','garden','calendar','plantation','settings','home'],energie:['en_bilan','en_maison','en_reglages','home']};
 const ICO_JARDIN='<path d="M5 19c0-8 5-14 15-14 0 10-6 15-14 15"/><path d="M5 19c3-5 6-8 10-10"/>',ICO_ENERGIE='<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>';
 function isEn(t){return t.startsWith('en_')}
 let tab=location.hash.slice(1)||'home';if(tab==='energie')tab='en_bilan';if(!NAV.some(n=>n[0]===tab))tab='home';
@@ -858,7 +856,7 @@ function render(){
   $('#brand').innerHTML=`<i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${en?ICO_ENERGIE:ICO_JARDIN}</svg></i>${en?'Mon Énergie':'Mon Jardin'}`;
   $('#syncState').hidden=en;
   $('#syncState').textContent=fileHandle?'☁︎ Sauvegarde liée au fichier':'Données stockées sur cet appareil';
-  const v={today:viewToday,garden:viewGarden,calendar:viewCalendar,plantation:viewPlantation,settings:viewSettings,home:viewHome,en_bilan:viewEnBilan,en_chauffage:viewEnChauffage,en_ballon:viewEnBallon,en_pieces:viewEnPieces,en_reglages:viewEnReglages,en_cop:viewEnCop}[tab]();
+  const v={today:viewToday,garden:viewGarden,calendar:viewCalendar,plantation:viewPlantation,settings:viewSettings,home:viewHome,en_bilan:viewEnBilan,en_maison:viewEnMaison,en_reglages:viewEnReglages,en_cop:viewEnCop}[tab]();
   const keep=document.activeElement&&document.activeElement.id==='gq';
   $('#main').innerHTML=v;
   if(keep){const el=$('#gq');el.focus();el.setSelectionRange(el.value.length,el.value.length)}
@@ -1524,7 +1522,7 @@ async function syncFromFile(){
 const ENK='ousse.energie',ENDK='ousse.energie.data';
 let EN=(()=>{try{return JSON.parse(localStorage.getItem(ENK))||{}}catch(e){return{}}})();
 let ED=(()=>{try{return JSON.parse(localStorage.getItem(ENDK))}catch(e){return null}})();
-let enBusy=false,enErr='',enAt=0,enPer=7,enDay='';
+let enBusy=false,enErr='',enAt=0,enPer=7;
 const saveEN=()=>{try{localStorage.setItem(ENK,JSON.stringify(EN))}catch(e){}};
 const saveED=()=>{try{localStorage.setItem(ENDK,JSON.stringify(ED))}catch(e){}};
 const enTok=()=>EN.token||(SY&&SY.token)||'';
@@ -1612,23 +1610,6 @@ document.addEventListener('keydown',ev=>{const s=ev.target.closest&&ev.target.cl
 window.addEventListener('scroll',chHide,{passive:true});
 let enRW=innerWidth;window.addEventListener('resize',()=>{if(innerWidth!==enRW&&isEn(tab)&&!['en_reglages','en_cop'].includes(tab)){enRW=innerWidth;render()}});
 
-const kw=wh=>wh==null?null:wh*4/1000;
-function svgHours(pts,label,unit){
-  if(!pts||!pts.length)return '<p class="sub" style="margin:0">Pas encore de mesures pour cette période.</p>';
-  const W=enW(),H=210,L=38,R=6,T=10,B=24,band=(W-L-R)/24,bw=Math.max(2,Math.min(24,band-2));
-  const mx=Math.max(.5,...pts.map(p=>Math.max(p.prod||0,p.conso||0))),st=niceStep(mx,3),top=Math.ceil(mx/st)*st,Y=v=>H-B-v/top*(H-B-T),CX=h=>L+band*(h+.5);
-  let g='';for(let v=0;v<=top+1e-9;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${nf(v,st<1?1:0)}</text>`;
-  const bars=pts.filter(p=>(p.prod||0)>.005).map(p=>{const h=Math.max(1,Y(0)-Y(p.prod)),r=Math.min(3,h,bw/2),x=CX(p.h)-bw/2;return `<path class="b-sol" d="M${x},${Y(0)}v${-(h-r)}q0,${-r} ${r},${-r}h${bw-2*r}q${r},0 ${r},${r}v${h-r}z"/>`}).join('');
-  const line=pts.map((p,i)=>(i?'L':'M')+CX(p.h).toFixed(1)+','+Y(p.conso||0).toFixed(1)).join('');
-  let tk='';for(let h=0;h<=24;h+=W<480?6:3)tk+=`<text x="${L+band*h}" y="${H-6}" text-anchor="${h===0?'start':h===24?'end':'middle'}">${h} h</text>`;
-  const id=chReg(pts.map(p=>({x:CX(p.h),y:Y(Math.max(p.prod||0,p.conso||0)),t:`${p.h} h à ${p.h+1} h`,r:[['var(--c-sol)','Production',nf(p.prod,2)+' kWh'],['var(--c-achat)','Consommation',nf(p.conso,2)+' kWh']].concat(p.exp!=null?[['var(--c-vente)','Revendu',nf(p.exp,2)+' kWh']]:[])})),'x');
-  return `<svg viewBox="0 0 ${W} ${H}" class="ech" ${chAttrs(id,label)}>${g}${bars}<path d="${line}" class="ln ach"/>${tk}<line class="xh" y1="${T}" y2="${H-B}"/></svg>
-   <div class="lk"><span class="lks" style="--c:var(--c-sol)">Production</span><span style="--c:var(--c-achat)">Consommation</span><span class="lku">${unit}</span></div>`;
-}
-function hoursOf(rows,day){
-  const H={};(rows||[]).forEach(r=>{const d=new Date(new Date(r[0]).getTime()-9e5);const k=d.toLocaleDateString('sv');if(k!==day)return;const h=d.getHours();H[h]=H[h]||{h,prod:0,conso:0,exp:0};H[h].prod+=(r[1]||0)/1000;H[h].conso+=(r[2]||0)/1000;H[h].exp+=(r[4]||0)/1000});
-  return Object.values(H).sort((a,b)=>a.h-b.h);
-}
 function chips(act,cur,opts){return `<div class="enchips" role="group">${opts.map(([v,l])=>`<button class="chip ${String(v)===String(cur)?'on':''}" aria-pressed="${String(v)===String(cur)}" data-act="${act}" data-id="${v}">${l}</button>`).join('')}</div>`}
 const eur=(v,d=2)=>v==null?'–':nf(v,d)+' €';
 function svgEur(days,achat,revente){
@@ -1643,46 +1624,6 @@ function svgEur(days,achat,revente){
   return `<svg viewBox="0 0 ${W} ${H}" class="ech" ${chAttrs(id,'Montants achetés et revendus, jour par jour')}>${g}${bars}<line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" style="stroke:var(--muted);stroke-width:1"/>${lb(d[0],'start')}${lb(d[d.length-1],'end')}</svg>
    <div class="lk box"><span style="--c:var(--c-achat)">Acheté (€, vers le haut)</span><span style="--c:var(--c-vente)">Revendu (€, vers le bas)</span></div>`;
 }
-function svgWeek(days){
-  const d=days;if(d.length<2)return '';
-  const W=enW(),H=180,L=34,R=4,T=10,B=24,bandW=(W-L-R)/d.length,bw=Math.max(2,Math.min(24,(bandW-4)/2));
-  const mx=Math.max(1,...d.map(j=>Math.max(j.prod||0,j.conso||0))),st=niceStep(mx,3),top=Math.ceil(mx/st)*st,Y=v=>H-B-(v/top)*(H-B-T);
-  const col=(x,v,c)=>{const h=Math.max(0,Y(0)-Y(v||0));if(h<1)return '';const r=Math.min(4,h);return `<path class="${c}" d="M${x},${Y(0)}v${-(h-r)}q0,${-r} ${r},${-r}h${bw-2*r}q${r},0 ${r},${r}v${h-r}z"/>`};
-  let g='';for(let v=0;v<=top+1e-9;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${nf(v,0)}</text>`;
-  const pts=[];const bars=d.map((j,i)=>{const cx=L+bandW*(i+.5),dt=new Date(j.date);pts.push({x:cx,y:Y(Math.max(j.prod||0,j.conso||0)),t:dt.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}),r:[['var(--c-sol)','Production',nf(j.prod)+' kWh'],['var(--c-achat)','Consommation',nf(j.conso)+' kWh']]});
-    return col(cx-bw-1,j.prod,'b-sol')+col(cx+1,j.conso,'b-ach')+(d.length<=10||i%5===0?`<text x="${cx}" y="${H-6}" text-anchor="middle">${d.length<=10?dt.toLocaleDateString('fr-FR',{weekday:'short'}).replace('.',''):dt.getDate()}</text>`:'')}).join('');
-  const id=chReg(pts,'b');
-  return `<svg viewBox="0 0 ${W} ${H}" class="ech" ${chAttrs(id,'Production et consommation par jour')}>${g}${bars}</svg><div class="lk box"><span style="--c:var(--c-sol)">Production (kWh)</span><span style="--c:var(--c-achat)">Consommation (kWh)</span></div>`;
-}
-function svgScatter(z){
-  const pts=z.points||[];if(!pts.length)return '';
-  const W=enW(true),H=230,L=52,R=8,T=10,B=38,xs=pts.map(p=>p[1]),ys=pts.map(p=>p[2]);
-  let x0=Math.floor(Math.min(...xs))-1,x1=Math.ceil(Math.max(...xs))+1;const yl=Math.max(1.5,Math.ceil(Math.max(...ys.map(Math.abs))*2)/2);
-  const X=v=>L+(v-x0)/(x1-x0)*(W-L-R),Y=v=>T+(yl-v)/(2*yl)*(H-T-B);
-  let reg='';if(z.pente!=null){const mx=xs.reduce((a,b)=>a+b,0)/xs.length,my=ys.reduce((a,b)=>a+b,0)/ys.length,cl=v=>Math.max(-yl,Math.min(yl,v));reg=`<line x1="${X(x0)}" x2="${X(x1)}" y1="${Y(cl(my+z.pente*(x0-mx)))}" y2="${Y(cl(my+z.pente*(x1-mx)))}" class="reg"/>`}
-  const step=Math.max(1,niceStep(x1-x0,W<420?4:6));let xt='';for(let v=Math.ceil(x0/step)*step;v<=x1;v+=step)xt+=`<text x="${X(v)}" y="${H-22}" text-anchor="middle">${v}</text>`;
-  const sg=v=>(v>0?'+':v<0?'−':'')+nf(Math.abs(v),1);
-  const hit=pts.map(p=>({x:X(p[1]),y:Y(p[2]),t:new Date(p[0]).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'long'}),r:[['var(--muted)','dehors',nf(p[1])+' °C'],[p[2]>.3?'var(--clay)':p[2]<-.3?'var(--sky)':'var(--green)','écart à la consigne',sg(p[2])+' °C']]}));
-  const id=chReg(hit,'xy');
-  return `<svg viewBox="0 0 ${W} ${H}" class="ech" ${chAttrs(id,'Écart des pièces à leur consigne selon la température extérieure, une valeur par nuit')}>
-   <rect x="${L}" y="${Y(.3)}" width="${W-L-R}" height="${Y(-.3)-Y(.3)}" class="band"/><line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" class="gl"/>
-   <text x="${L-6}" y="${Y(yl)+10}" text-anchor="end">${sg(yl)} °C</text><text x="${L-6}" y="${Y(0)+4}" text-anchor="end">0</text><text x="${L-6}" y="${Y(-yl)}" text-anchor="end">${sg(-yl)} °C</text>
-   <text x="${W-R}" y="${Y(yl)+10}" text-anchor="end">Trop chaud</text><text x="${W-R}" y="${Y(-yl)-2}" text-anchor="end">Trop froid</text>
-   ${reg}${pts.map(p=>`<circle cx="${X(p[1])}" cy="${Y(p[2])}" r="5" class="${p[2]>.3?'hot':p[2]<-.3?'cold':'okd'}"/>`).join('')}${xt}<text x="${L+(W-L-R)/2}" y="${H-4}" text-anchor="middle">Température extérieure (°C)</text></svg>
-   <p class="sub" style="margin:6px 0 0">Chaque point est une nuit. Bande verte : à ±0,3 °C de la consigne.</p>`;
-}
-function svgEff(jours,journal){
-  const d=jours.filter(j=>j.kwh_dju!=null).slice(-30);if(d.length<3)return '<p class="sub">Il faut quelques jours de chauffage avec la conso Daikin pour suivre l’efficacité.</p>';
-  const W=enW(),H=170,L=34,R=4,T=20,B=22,band=(W-L-R)/d.length,bw=Math.min(24,Math.max(2,band-2)),mx=Math.max(...d.map(j=>j.kwh_dju)),st=niceStep(mx,3),top=Math.ceil(mx/st)*st,Y=v=>H-B-v/top*(H-B-T);
-  const ch=new Set((journal||[]).filter(x=>x.type==='loi_eau').map(x=>x.date));
-  let g='';for(let v=0;v<=top+1e-9;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${nf(v,st<1?1:0)}</text>`;
-  const pts=[];const bars=d.map((j,i)=>{const cx=L+band*(i+.5),x=cx-bw/2,h=Math.max(1,Y(0)-Y(j.kwh_dju)),r=Math.min(4,h,bw/2);pts.push({x:cx,y:Y(j.kwh_dju),t:new Date(j.date).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'long'}),r:[['var(--c-achat)','par degré-jour',nf(j.kwh_dju,2)+' kWh'],['var(--muted)','chauffage',nf(j.pac_chauff)+' kWh'],['var(--muted)','dehors',nf(j.text)+' °C']]});
-    return `<path class="b-ach" d="M${x},${Y(0)}v${-(h-r)}q0,${-r} ${r},${-r}h${bw-2*r}q${r},0 ${r},${r}v${h-r}z"/>${ch.has(j.date)?`<line x1="${cx}" x2="${cx}" y1="4" y2="${Y(0)}" class="chg"/>`:''}`}).join('');
-  const last=d[d.length-1],lx=L+band*(d.length-.5);
-  const id=chReg(pts,'b');
-  return `<svg viewBox="0 0 ${W} ${H}" class="ech" ${chAttrs(id,'Kilowattheures de chauffage par degré-jour, jour par jour')}>${g}${bars}<text x="${Math.min(W-R,lx+12)}" y="${Math.max(12,Y(last.kwh_dju)-6)}" text-anchor="end" class="st">${nf(last.kwh_dju,2)}</text><text x="${L}" y="${H-5}">${new Date(d[0].date).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</text><text x="${W-R}" y="${H-5}" text-anchor="end">${new Date(last.date).toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</text></svg>
-   <p class="sub" style="margin:6px 0 0">kWh de chauffage par degré-jour : plus c’est bas, plus la maison est chauffée efficacement, quel que soit le temps. À lire sur plusieurs semaines, car Daikin arrondit sa mesure au kWh.${ch.size?' Trait doré : changement de loi d’eau.':''}</p>`;
-}
 function svgBallonT(serie,prog){
   if(!serie||serie.length<2)return '<p class="sub" style="margin:0">La courbe apparaît après quelques relevés (un par heure).</p>';
   const W=enW(),H=200,L=40,R=8,T=12,B=24,ms=s=>new Date(s[0]).getTime(),a=ms(serie[0]),z=ms(serie[serie.length-1]),X=s=>L+(ms(s)-a)/Math.max(1,z-a)*(W-L-R);
@@ -1695,25 +1636,6 @@ function svgBallonT(serie,prog){
   const id=chReg(serie.map(s=>({x:X(s),y:Y(s[1]),t:new Date(s[0]).toLocaleString('fr-FR',{weekday:'short',hour:'2-digit',minute:'2-digit'}),r:[['var(--c-achat)','ballon',nf(s[1],0)+' °C']]})),'x');
   return `<svg viewBox="0 0 ${W} ${H}" class="ech" ${chAttrs(id,'Température du ballon sur 7 jours, relevée chaque heure')}>${g}${rf}<path d="${line}" class="ln ach"/><circle cx="${X(l)}" cy="${Y(l[1])}" r="5" class="b-ach"/>${tk}<line class="xh" y1="${T}" y2="${H-B}"/></svg>`;
 }
-function svgBallonKwh(jours,cr){
-  cr=cr||{matin:'4 h-8 h',solaire:'12 h-16 h'};
-  const d=(jours||[]).filter(j=>!j.partiel);if(d.length<1)return '<p class="sub" style="margin:0">Pas encore de journée complète.</p>';
-  const W=enW(),H=170,L=30,R=4,T=10,B=24,band=(W-L-R)/Math.max(d.length,4),bw=Math.min(24,band-6),tot=j=>(j.matin||0)+(j.solaire||0)+(j.autre||0),top=Math.max(2,Math.ceil(Math.max(...d.map(tot)))),Y=v=>H-B-v/top*(H-B-T);
-  let g='';const st=top>6?2:1;for(let v=0;v<=top;v+=st)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" class="gl"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
-  const pts=[];const bars=d.map((j,i)=>{const cx=L+band*(i+.5),x=cx-bw/2;let b=0,o='';
-    [['matin','b-ach'],['solaire','b-sol'],['autre','b-ven']].forEach(([k,c])=>{const v=j[k]||0;if(v<=0)return;const y0=Y(b),y1=Y(b+v);o+=`<rect x="${x}" y="${y1}" width="${bw}" height="${Math.max(1,y0-y1-2)}" rx="2" class="${c}"/>`;b+=v});
-    pts.push({x:cx,y:Y(b),t:new Date(j.date).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}),r:[['var(--c-achat)',cr.matin,nf(j.matin)+' kWh'],['var(--c-sol)',cr.solaire,nf(j.solaire)+' kWh'],['var(--c-vente)','autres heures',nf(j.autre)+' kWh']]});
-    return o+`<text x="${cx}" y="${H-6}" text-anchor="middle">${new Date(j.date).toLocaleDateString('fr-FR',{weekday:'narrow'})}</text>`}).join('');
-  const id=chReg(pts,'b');
-  return `<svg viewBox="0 0 ${W} ${H}" class="ech" ${chAttrs(id,'Consommation du ballon par créneau et par jour')}>${g}${bars}</svg><div class="lk box"><span style="--c:var(--c-achat)">${cr.matin}</span><span style="--c:var(--c-sol)">${cr.solaire}</span><span style="--c:var(--c-vente)">Autres heures</span></div>`;
-}
-function partBar(title,total,segs){
-  const s=segs.filter(x=>x.v>0.04);if(!(total>0.04)||!s.length)return '';
-  return `<div class="pb"><div class="pb-h"><b>${title}</b><span>${nf(total)} kWh</span></div>
-   <div class="pb-s" aria-hidden="true">${s.map(x=>`<i style="--c:var(${x.c});flex:${x.v.toFixed(2)} 1 0"></i>`).join('')}</div>
-   <div class="pb-l">${s.map(x=>`<span style="--c:var(${x.c})">${x.l} <b>${nf(x.v)}</b></span>`).join('')}</div></div>`;
-}
-
 /* ---------- vue ---------- */
 const nf=(v,d=1)=>v==null?'–':(+v).toLocaleString('fr-FR',{maximumFractionDigits:d,minimumFractionDigits:d});
 const ago=ts=>{if(!ts)return 'jamais';const h=(Date.now()-new Date(ts).getTime())/36e5;return h<1?'il y a moins d’1 h':h<48?'il y a '+Math.round(h)+' h':'il y a '+Math.round(h/24)+' j'};
@@ -1742,61 +1664,30 @@ const enWhen=A=>'Analyse du '+new Date(A.genere).toLocaleString('fr-FR',{day:'nu
 const enKpi=(l,v,u,c)=>`<div class="kp ${c||''}"><span>${l}</span><b>${v}<small> ${u}</small></b></div>`;
 function viewEnBilan(){
   const g=enGate('Bilan');if(g)return g;
-  const A=ED.app,days=A.jours.filter(j=>!j.partiel&&(j.prod||j.conso)),y=days[days.length-1],t=A.jours.find(j=>j.partiel);
-  const src=A.sources||{},stale=[['Enphase',src.enphase,36],['Daikin',src.daikin,6],['Pièces',src.pieces,24*8]].filter(s=>s[1]&&(Date.now()-new Date(s[1]).getTime())/36e5>s[2]);
-  const IC={loi_eau:'temp',ecs:'sun',veille:'plug',equilibrage:'scale',donnees:'warn',ballon:'drop',surplus:'sun',pointe:'plug',fond:'plug',chauffage:'temp',tarif:'info',humidite:'drop'};
+  const A=ED.app,days=A.jours.filter(j=>!j.partiel&&(j.prod||j.conso)),y=days[days.length-1];
+  const src=A.sources||{},stale=[['Enphase',src.enphase,36],['Daikin',src.daikin,6],['Pièces',src.pieces,24*4]].filter(s=>s[1]&&(Date.now()-new Date(s[1]).getTime())/36e5>s[2]);
+  const IC={loi_eau:'temp',ecs:'sun',veille:'plug',equilibrage:'scale',donnees:'warn',ballon:'drop'};
   const actions=(A.actions||[]).map(a=>`<div class="row"><div class="ico">${ni(IC[a.type])}</div><div class="tx"><b>${esc(a.titre)}</b><span>${esc(a.detail)}</span>
     ${a.type==='loi_eau'?`<button class="btn sm" style="margin-top:8px" data-act="enApply" data-id="${esc(a.zone)}">J’ai appliqué ce réglage</button>`:''}</div></div>`).join('');
   const C=ED.cfg||{},Tr=C.tarifs||{},achat=Tr.achat_kwh,revente=Tr.revente_kwh,abo=(C.fournisseur_elec||{}).abonnement_mois_ttc;
-  const now=new Date(A.genere),moisK=now.toLocaleDateString('sv').slice(0,7);
+  const moisK=new Date(A.genere).toLocaleDateString('sv').slice(0,7);
   const per=enPer==='mois'?days.filter(j=>j.date.startsWith(moisK)):days.slice(-enPer);
-  const week=per.slice().reverse().map(j=>`<tr><td>${new Date(j.date).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'})}</td><td>${nf(j.prod)}</td><td>${nf(j.conso)}</td><td>${nf(j.imp)}</td><td>${nf(j.exp)}</td></tr>`).join('');
   const sum=k=>per.reduce((a,j)=>a+(j[k]||0),0);
-  const pAch=achat?sum('imp')*achat:null,pVen=revente!=null?sum('exp')*revente:null,pEvi=achat?Math.max(0,sum('prod')-sum('exp'))*achat:null,pAbo=abo?abo*12/365*per.length:null;
-  const net=pAch!=null?pAch+(pAbo||0)-(pVen||0):null;
+  const pAch=achat?sum('imp')*achat:null,pVen=revente!=null?sum('exp')*revente:null,pAbo=abo?abo*12/365*per.length:0;
+  const net=pAch!=null?pAch+pAbo-(pVen||0):null;
   const perCh=days.length>7?chips('enPer',enPer,[[7,'7 jours'],[30,'30 jours'],['mois','Ce mois-ci']]):'';
-  const prix=achat?`<div class="card"><h2>Ce que ça coûte</h2>${perCh}
-    ${per.length?`<div class="enhero" style="margin-top:12px"><b>${nf(net,2)}<small>€</small></b><span>reste à payer sur ${per.length} jour${per.length>1?'s':''} mesuré${per.length>1?'s':''}, abonnement compris, revente déduite</span></div>
-    <div class="kps">${enKpi('Électricité achetée',eur(pAch),'')}${enKpi('Revente',eur(pVen),'')}${enKpi('Évité grâce au solaire',eur(pEvi),'')}${pAbo!=null?enKpi('Part d’abonnement',eur(pAbo),''):''}</div>${svgEur(per,achat,revente)}`:'<p class="sub" style="margin:0">Pas encore de journée complète ce mois-ci.</p>'}
-    <p class="sub" style="margin:10px 0 0">Tes tarifs : achat ${nf(achat*100,2)} c€/kWh · revente ${revente!=null?nf(revente*100,2)+' c€/kWh':'non renseignée'}${abo?` · abonnement ${nf(abo,2)} €/mois`:''}. Estimation à partir des mesures : ta facture fait foi.</p></div>`:'<div class="card"><h2>Ce que ça coûte</h2><p class="sub" style="margin:0">Renseigne ton prix d’achat pour voir les montants.</p><button class="btn ghost sm" style="margin-top:10px" data-act="go" data-id="en_reglages">Renseigner les tarifs</button></div>';
-  const cons=(A.conseils||[]).map(a=>`<div class="row"><div class="ico">${ni(IC[a.type])}</div><div class="tx"><b>${esc(a.titre)}</b><span>${esc(a.detail)}</span></div></div>`).join('');
-  const auj=now.toLocaleDateString('sv'),yd=new Date(now.getTime()-864e5).toLocaleDateString('sv'),hA=hoursOf(A.courbe,auj),hY=hoursOf(A.courbe,yd),view=enDay||(hA.length>=6?'auj':'hier'),hSel=view==='auj'?hA:hY;
-  let hier='';
-  if(y){const garde=Math.max(0,(y.prod||0)-(y.exp||0));
-    hier=`<div class="card"><h2>Hier</h2>
-     ${y.autonomie!=null?`<div class="enhero"><b>${nf(y.autonomie,0)}<small>%</small></b><span>de ta consommation couverte par le solaire</span></div>`:''}
-     ${partBar('Consommé',y.conso||0,[{c:'--c-sol',l:'Solaire',v:garde},{c:'--c-achat',l:'Acheté',v:y.imp||0}])}
-     ${partBar('Produit',y.prod||0,[{c:'--c-sol',l:'Gardé',v:garde},{c:'--c-vente',l:'Revendu',v:y.exp||0}])}
-     <div class="kps">${y.pac_chauff!=null?enKpi('PAC chauffage',nf(y.pac_chauff),'kWh'):''}${y.pac_ecs!=null?enKpi('PAC eau chaude',nf(y.pac_ecs),'kWh'):''}${y.text!=null?enKpi('Extérieur',nf(y.text),'°C'):''}${y.veille_w!=null?enKpi('Conso de fond',nf(y.veille_w,0),'W'):''}</div></div>`}
+  const hier=y?`<div class="card"><h2>${new Date(y.date+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}</h2>
+    <div class="kps">${enKpi('Maison',nf(y.conso),'kWh')}${y.pac_chauff!=null?enKpi('Chauffage',nf(y.pac_chauff,0),'kWh'):''}${y.pac_ecs!=null?enKpi('Eau chaude',nf(y.pac_ecs,0),'kWh'):''}${y.text!=null?enKpi('Dehors',nf(y.text),'°C'):''}${enKpi('Solaire produit',nf(y.prod),'kWh')}${enKpi('Acheté',nf(y.imp),'kWh')}</div></div>`:'';
+  const line=j=>`<tr><td>${new Date(j.date+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'})}</td><td>${j.text==null?'–':nf(j.text,0)+' °'}</td><td>${nf(j.pac_chauff,0)}</td><td>${nf(j.pac_ecs,0)}</td><td>${nf(j.conso,0)}</td></tr>`;
+  const table=l=>`<div class="et-wrap"><table class="et"><tr><th>Jour</th><th>Dehors</th><th>Chauff.</th><th>Eau ch.</th><th>Maison</th></tr>${l.map(line).join('')}</table></div>`;
+  const rev=per.slice().reverse();
+  const jours=per.length?`<div class="card"><h2>Consommation par jour</h2>${table(rev.slice(0,7))}${rev.length>7?`<details class="endet" style="margin-top:6px"><summary>Les ${rev.length-7} jours précédents</summary>${table(rev.slice(7))}</details>`:''}<p class="sub" style="margin:6px 0 0">En kWh. Chauffage et eau chaude : compteur Daikin, arrondi au kWh.</p></div>`:'';
+  const prix=achat?`<div class="card"><h2>Coût</h2>${perCh}
+    ${per.length?`<div class="enhero" style="margin-top:12px"><b>${nf(net,2)}<small>€</small></b><span>reste à payer sur ${per.length} jour${per.length>1?'s':''}, abonnement compris, revente déduite</span></div>
+    <div class="kps">${enKpi('Électricité achetée',eur(pAch),'')}${enKpi('Revente',eur(pVen),'')}</div>${svgEur(per,achat,revente)}`:'<p class="sub" style="margin:0">Pas encore de journée complète ce mois-ci.</p>'}</div>`:'<div class="card"><h2>Coût</h2><p class="sub" style="margin:0">Renseigne ton prix d’achat pour voir les montants.</p><button class="btn ghost sm" style="margin-top:10px" data-act="go" data-id="en_reglages">Renseigner les tarifs</button></div>';
   return enHead('Bilan',enWhen(A))+(stale.length?`<div class="alert frost">${ni('pause')}<div>Données anciennes : ${stale.map(s=>s[0]+' '+ago(s[1])).join(', ')}.</div></div>`:'')+
-   `<div class="grid">${hier}
-    ${actions?`<div class="card"><h2>À faire</h2>${actions}</div>`:''}
-    ${prix}
-    ${cons?`<div class="card"><h2>Conseils</h2><p class="sub" style="margin:0">Calculés sur tes ${A.profil_jours} derniers jours mesurés : à relire quand il y aura plus de données.</p>${cons}</div>`:''}
-    <div class="card"><h2>Heure par heure</h2>${chips('enDay',view,[['hier','Hier'],['auj','Aujourd’hui']])}${view==='auj'&&t&&t.prod!=null?`<p class="sub" style="margin:10px 0 0">À ${now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})} : ${nf(t.prod)} kWh produits, ${nf(t.conso)} kWh consommés.</p>`:''}${svgHours(hSel,'Production et consommation heure par heure','kWh par heure')}</div>
-    ${(A.profil||[]).length?`<div class="card"><h2>Ta journée type</h2><p class="sub" style="margin:0">Moyenne sur ${A.profil_jours} jours. L’écart entre les colonnes et la ligne montre quand tu revends et quand tu achètes.</p>${svgHours(A.profil,'Journée type : production et consommation moyennes par heure','kWh par heure')}</div>`:''}
-    ${per.length>1?`<div class="card"><h2>Production et consommation</h2>${perCh}${svgWeek(per)}<details class="endet" style="margin-top:6px"><summary>Voir le tableau</summary><table class="et"><tr><th>Jour</th><th>Produit</th><th>Consommé</th><th>Acheté</th><th>Revendu</th></tr>${week}</table><p class="sub">Valeurs en kWh.</p></details></div>`:''}
-    ${actions?'':'<p class="sub" style="margin:0">Rien à corriger pour l’instant : l’appli propose un réglage dès que les mesures le justifient.</p>'}
-   </div>`;
+   `<div class="grid">${actions?`<div class="card"><h2>À faire</h2>${actions}</div>`:''}${hier}${prix}${jours}</div>`;
 }
-function viewEnChauffage(){
-  const g=enGate('Chauffage');if(g)return g;
-  const A=ED.app,C=ED.cfg,P=A.pac;
-  const pac=P?`<div class="card"><h2>La PAC maintenant</h2><p class="sub" style="margin:0">Relevé ${ago(P.ts)}.</p><div class="kps">${P.ext!=null?enKpi('Extérieur',nf(P.ext),'°C'):''}${P.ballon!=null?enKpi('Ballon d’eau chaude',nf(P.ballon),'°C'):''}${enKpi('État',P.marche==='on'?'En marche':'Arrêtée','')}${enKpi('Erreur',P.erreur?'Oui':'Aucune','')}</div></div>`:'<div class="card"><h2>La PAC maintenant</h2><p class="sub" style="margin:0">Pas encore de relevé Daikin.</p></div>';
-  const zones=A.zones.map(z=>{const s=STAT[z.statut]||STAT.config,L=z.loi_eau,pz=P&&P.zones.find(p=>p.id===z.id),cz=(C.zones||[]).find(x=>x.id===z.id)||{};
-    const thermo=cz.thermostat||(pz&&['roomTemperature','externalRoomTemperature'].includes(pz.mode));
-    return `<div class="card"><h2>${esc(z.nom)} <span class="pill st-${s[0]}">${s[1]}</span></h2>
-     <div class="kv" style="margin:10px 0"><span>Loi d’eau</span><b>${L.ext_froid} °C → ${L.eau_froid} °C · ${L.ext_doux} °C → ${L.eau_doux} °C${cz.decalage?` · décalage ${cz.decalage>0?'+':''}${cz.decalage}`:''}</b>
-     ${cz.thermostat==='limiteur'?`<span>Thermostat</span><b>limiteur à ${nf(cz.thermostat_reglage,1)} °C</b>`:''}
-     <span>Émetteurs</span><b>${esc(z.emetteurs||'')}</b>${pz&&pz.depart!=null?`<span>Départ d’eau PAC</span><b>${nf(pz.depart)} °C${pz.decalage?` (décalage ${pz.decalage>0?'+':''}${pz.decalage})`:''}</b>`:''}
-     ${z.depuis?`<span>Dernier réglage</span><b>${new Date(z.depuis).toLocaleDateString('fr-FR')}</b>`:''}</div>
-     <p class="sub">${esc(z.message)}${z.proposition?` → <b>${esc(z.proposition.texte)}</b>`:''}</p>${svgScatter(z)}
-     ${z.statut==='config'?'<button class="btn ghost sm" data-act="go" data-id="en_reglages">Renseigner les réglages</button>':''}
-     ${thermo&&cz.thermostat!=='limiteur'&&['baisser','monter','collecte'].includes(z.statut)?`<div class="enote">${ni('info')}<div>Un thermostat coupe cette zone à sa consigne, ce qui masque une loi d’eau trop haute. Pour la juger, règle-le 1 à 2 °C au-dessus de la température voulue.</div></div>`:''}</div>`}).join('');
-  const arr=(C.pac||{}).arret_chauffage_ext;
-  return enHead('Chauffage',enWhen(A))+`<div class="grid">${pac}${arr!=null?`<div class="card"><h2>Arrêt du chauffage</h2><p class="sub" style="margin:0">La PAC arrête de chauffer au-dessus de <b>${nf(arr,0)} °C</b> dehors. Si elle chauffe encore les jours plus doux, une alerte apparaît dans le Bilan.</p></div>`:''}<div class="grid g2">${zones}</div><div class="card"><h2>Efficacité du chauffage</h2>${svgEff(A.jours,C.journal)}</div>${enCopLink(C)}${enCyclesCard(A)}${enJournalCard(A,C)}</div>`;
-}
-const frD=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
 const enCopLink=C=>{const R=(C.cop_releves||[]),l=R[R.length-1],cp=l?enCop(l):null;
   return `<div class="card"><h2>COP de la PAC</h2><p class="sub" style="margin:0 0 8px">${cp&&cp.glob!=null?`Dernier relevé (${new Date(l.releve+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}) : COP <b>${nf(cp.glob)}</b>.`:'Ta PAC mesure la chaleur qu’elle produit : note-la ici pour calculer ton COP réel.'}</p><button class="btn sm" data-act="go" data-id="en_cop">${R.length?'Voir et ajouter un relevé':'Saisir un premier relevé'}</button></div>`};
 const enCop=r=>{const q=a=>a&&a.elec>0?a.chaleur/a.elec:null,ch=q(r.chauffage),ec=q(r.ecs),h=(r.chauffage?r.chauffage.chaleur:0)+(r.ecs?r.ecs.chaleur:0),e=(r.chauffage?r.chauffage.elec:0)+(r.ecs?r.ecs.elec:0);return{ch,ec,glob:e>0?h/e:null,h,e}};
@@ -1814,7 +1705,7 @@ function viewEnCop(){
      <button class="btn warn sm" style="margin-top:6px" data-act="enCopDel" data-id="${esc(r.mois+'|'+r.releve)}">Supprimer</button></div></div>`};
   const last=new Map();R.forEach(r=>last.set(r.mois,r));const tot=[...last.values()].reduce((a,r)=>{const c=enCop(r);a.h+=c.h;a.e+=c.e;return a},{h:0,e:0});
   const hist=R.slice().reverse().map(card).join('');
-  return enHead('COP',enWhen(A))+`<div class="grid"><div><button class="btn ghost sm" data-act="go" data-id="en_chauffage">← Chauffage</button></div>
+  return enHead('COP',enWhen(A))+`<div class="grid"><div><button class="btn ghost sm" data-act="go" data-id="en_reglages">← Réglages</button></div>
    ${last.size?`<div class="card"><h2>Ton COP</h2><div class="kps">${enKpi('COP sur les relevés',nf(tot.e>0?tot.h/tot.e:null),'')}${enKpi('Chaleur produite',nf(tot.h,0),'kWh')}${enKpi('Électricité',nf(tot.e,0),'kWh')}</div><p class="sub">Un seul relevé retenu par mois (le plus récent). Repères courants pour une PAC air-eau en hiver : chauffage autour de 3 à 4, eau chaude autour de 2 à 3,5. Plus il fait froid dehors et plus l’eau est chaude, plus le COP baisse.</p></div>`:''}
    <div class="card"><h2>Où trouver les chiffres sur la PAC</h2>
     <p class="sub" style="margin:0 0 6px">Ta PAC calcule elle-même la chaleur qu’elle produit (avec le débit et les températures d’eau). C’est un relevé de 2 minutes devant l’écran de l’unité intérieure, une fois par mois :</p>
@@ -1837,72 +1728,58 @@ function viewEnCop(){
     <p class="sub">Tu peux ne remplir que le chauffage ou que l’eau chaude. Un relevé du même mois et de la même date est remplacé.</p></div>
    ${hist?`<div class="card"><h2>Mes relevés</h2>${hist}</div>`:''}</div>`;
 }
-function enCyclesCard(A){
-  const Cy=(A.cycles||[]).filter(c=>c.demarrages!=null);
-  if(Cy.length<3)return '<div class="card"><h2>Cycles de la PAC</h2><p class="sub" style="margin:0">Pas assez de nuits mesurées pour estimer les cycles.</p></div>';
-  const L=Cy.slice(-7),n=L.length,dem=L.reduce((a,c)=>a+c.demarrages,0)/n,dd=L.filter(c=>c.duree_moy_min!=null),dur=dd.length?dd.reduce((a,c)=>a+c.duree_moy_min,0)/dd.length:null,
-    court=dur!=null&&dur<20&&dem>=4,etat=court?['hot','Cycles courts']:dur==null?['wait','Pas de cycle']:['ok','Cycles corrects'];
-  const rows=Cy.slice(-10).reverse().map(c=>`<tr><td>${frD(c.date)}</td><td>${c.ext!=null?nf(c.ext,0)+' °C':'–'}</td><td>${c.demarrages}</td><td>${c.duree_moy_min!=null?nf(c.duree_moy_min,0)+' min':'–'}</td><td>${nf(c.marche_min/60,1)} h</td></tr>`).join('');
-  return `<div class="card"><h2>Cycles de la PAC la nuit <span class="pill st-${etat[0]}">${etat[1]}</span></h2>
-   <div class="kps">${enKpi('Démarrages par nuit',nf(dem,1),'')}${enKpi('Durée moyenne d’un cycle',dur!=null?nf(dur,0):'–','min')}</div>
-   <p class="sub">Sur les ${n} dernières nuits (0 h à 6 h). Des cycles de moins de 20 minutes, répétés, usent la PAC et font perdre du rendement : ils apparaissent surtout quand il fait doux.</p>
-   <details class="endet"><summary>Voir les nuits</summary><table class="et"><tr><th>Nuit</th><th>Dehors</th><th>Départs</th><th>Durée moy.</th><th>En marche</th></tr>${rows}</table></details>
-   <div class="enote">${ni('info')}<div>Estimation à partir du compteur de la maison (Enphase) : Daikin ne donne pas le nombre de démarrages. Un autre appareil peut compter comme un cycle.</div></div></div>`;
+const frD=d=>new Date(d+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
+function enPiecesCard(A,C){
+  const R=A.confort||[];
+  if(!R.length)return '<div class="card"><h2>Pièces</h2><p class="sub" style="margin:0">Aucune mesure : importe un export X-Sense depuis l’onglet Réglages.</p></div>';
+  const defaut=C.plage_confort||[18.5,20.5];
+  const temp=(v,pl)=>v==null?'–':`<span class="pill ${v>pl[1]?'st-hot':v<pl[0]?'st-cold':'st-ok'}">${nf(v)} °</span>`;
+  const rows=R.map(c=>{const pl=c.plage||defaut,h=c.hum_48h!=null?c.hum_48h:c.hum;
+    return `<tr><td>${esc(c.nom)}</td><td>${temp(c.matin,pl)}</td><td>${temp(c.soir,pl)}</td><td>${h==null?'–':h>65?`<span class="pill st-hot">${nf(h,0)} %</span>`:nf(h,0)+' %'}</td></tr>`}).join('');
+  const d=R.map(c=>c.dernier).filter(Boolean).sort().pop();
+  return `<div class="card"><h2>Pièces</h2><div class="et-wrap"><table class="et"><tr><th>Pièce</th><th>Matin</th><th>Soir</th><th>Humidité</th></tr>${rows}</table></div>
+   <p class="sub" style="margin:6px 0 0">Moyennes sur 7 jours${d?`, mesures jusqu’au ${frD(d.slice(0,10)).replace(/\.$/,'')}`:''}. Confort : ${nf(defaut[0])} à ${nf(defaut[1])} °C. Aérer au-delà de 65 % d’humidité sur 48 h.</p></div>`;
 }
-function enJournalCard(A,C){
-  const J=(C.journal||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)),E=A.journal_effets||[];
+function enChauffageCard(A,C){
+  const P=A.pac;
+  const zones=(A.zones||[]).map(z=>{const s=STAT[z.statut]||STAT.config,L=z.loi_eau,cz=(C.zones||[]).find(x=>x.id===z.id)||{};
+    return `<div class="pz"><h3>${esc(z.nom)} <span class="pill st-${s[0]}">${s[1]}</span></h3>
+     <div class="kv"><span>Loi d’eau</span><b>${L.ext_froid} °C → ${L.eau_froid} °C · ${L.ext_doux} °C → ${L.eau_doux} °C${cz.decalage?` · décalage ${cz.decalage>0?'+':''}${cz.decalage}`:''}</b>
+     ${cz.thermostat==='limiteur'?`<span>Thermostat</span><b>limiteur à ${nf(cz.thermostat_reglage,1)} °C</b>`:''}</div>
+     ${z.proposition?`<p class="sub" style="margin:6px 0 0">${esc(z.message)} → <b>${esc(z.proposition.texte)}</b></p>`:''}</div>`}).join('');
+  const dep=P&&(P.zones||[]).map(z=>z.depart).find(v=>v!=null),arr=(C.pac||{}).arret_chauffage_ext;
+  const etat=P?`PAC ${P.marche==='on'?'en marche':'arrêtée'}${dep!=null?`, départ d’eau ${nf(dep,0)} °C`:''}, relevé ${ago(P.ts)}.`:'Pas encore de relevé Daikin.';
+  return `<div class="card"><h2>Chauffage</h2><p class="sub" style="margin:0 0 6px">${etat}${arr!=null?` Arrêt au-dessus de ${nf(arr,0)} °C dehors.`:''}</p>
+   ${P&&P.erreur?`<div class="alert heat">${ni('warn')}<div>La PAC signale une erreur.</div></div>`:''}${zones}</div>`;
+}
+function enBallonCard(A){
+  const B=A.ballon;
+  if(!B)return '<div class="card"><h2>Eau chaude</h2><p class="sub" style="margin:0">La surveillance apparaîtra après la prochaine analyse.</p></div>';
+  const N=B.actuel,D=B.desinfection,K=B.consignes||{},fh=s=>s.replace(':00',' h').replace(':',' h ').replace(/^0/,'');
+  const creneau=p=>`${fh(p.de)} à ${fh(p.a)}, ${p.temp} °C`;
+  const prog=(B.programme||[]).map(creneau).join(' · '),dim=((ED.cfg||{}).ballon||{}).programme_dimanche;
+  const alertes=(B.verifs||[]).filter(v=>v.etat==='attention').map(v=>`<div class="row"><div class="ico">${ni('warn')}</div><div class="tx"><b>${esc(v.titre)}</b><span>${esc(v.detail)}</span></div></div>`).join('');
+  return `<div class="card"><h2>Eau chaude</h2>${N?`<div class="enhero"><b>${nf(N.t,0)}<small>°C</small></b><span>dans le ballon, relevé ${ago(N.ts)}</span></div>`:'<p class="sub" style="margin:0">Pas encore de relevé.</p>'}
+   <div class="kv" style="margin:10px 0">${prog?`<span>Programme</span><b>${esc(prog)}</b>`:''}${dim?`<span>Dimanche</span><b>${esc(creneau(dim))}</b>`:''}${K.rechauffement!=null&&K.hysteresis!=null?`<span>Relance</span><b>sous ${nf(K.rechauffement-K.hysteresis,0)} °C</b>`:''}${D?`<span>Désinfection</span><b>${esc(D.jour)} ${esc(fh(D.heure))}, ${nf(D.temp,0)} °C</b>`:''}</div>
+   ${alertes}${svgBallonT(B.serie,B.programme||[])}</div>`;
+}
+function enJournalCard(C){
+  const J=(C.journal||[]).slice().sort((a,b)=>b.date.localeCompare(a.date));
   if(!J.length)return '';
   const zn=id=>((C.zones||[]).find(z=>z.id===id)||{}).nom||(id==='ballon'?'Ballon':id||''),
     TY={loi_eau:'Loi d’eau',thermostat:'Thermostat',tete:'Tête',ballon:'Ballon'};
-  const fx=e=>{const x=E.find(k=>k.date===e.date&&k.zone===e.zone&&k.type===e.type&&k.texte===e.texte);
-    if(!x||!x.avant||!x.apres)return e.zone==='ballon'?'':'<span class="sub" style="margin:0">Effet : pas encore assez de nuits après le réglage.</span>';
-    const d=x.apres.t-x.avant.t,dx=x.apres.ext!=null&&x.avant.ext!=null?x.apres.ext-x.avant.ext:null;
-    return `<span class="sub" style="margin:0">Nuits avant : <b>${nf(x.avant.t)} °C</b> (dehors ${nf(x.avant.ext,0)} °) → après : <b>${nf(x.apres.t)} °C</b> (dehors ${nf(x.apres.ext,0)} °), soit ${d>0?'+':''}${nf(d)} °C${dx!=null&&Math.abs(dx)>=3?` — mais il faisait ${dx>0?'plus doux':'plus froid'} de ${nf(Math.abs(dx),0)} °C : l’effet du réglage seul est incertain`:''}.</span>`};
-  const rows=J.map(e=>`<div class="row"><div class="ico">${ni(e.type==='ballon'?'drop':'temp')}</div><div class="tx"><b>${frD(e.date)} · ${esc(TY[e.type]||e.type)} · ${esc(zn(e.zone))}</b><span>${esc(e.texte||'')}</span>${fx(e)}</div></div>`);
-  return `<div class="card"><h2>Journal des réglages</h2><p class="sub" style="margin:0 0 6px">Chaque changement, avec la température des pièces avant et après (moyenne de 3 nuits).</p>${rows.slice(0,5).join('')}${rows.length>5?`<details class="endet"><summary>Les ${rows.length-5} plus anciens</summary>${rows.slice(5).join('')}</details>`:''}</div>`;
+  const rows=J.map(e=>`<div class="row"><div class="ico">${ni(e.type==='ballon'?'drop':'temp')}</div><div class="tx"><b>${frD(e.date)} · ${esc(TY[e.type]||e.type)} · ${esc(zn(e.zone))}</b><span>${esc(e.texte||'')}</span></div></div>`);
+  return `<details class="endet"><summary>Journal des réglages (${rows.length}, dernier le ${frD(J[0].date)})</summary><div class="card">${rows.join('')}</div></details>`;
 }
-function viewEnBallon(){
-  const g=enGate('Ballon');if(g)return g;
-  const A=ED.app,B=A.ballon;
-  if(!B)return enHead('Ballon',enWhen(A))+'<div class="card"><p class="sub" style="margin:0">La surveillance apparaîtra après la prochaine analyse.</p></div>';
-  const N=B.actuel,mn=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
-  const prog=(B.programme||[]).slice().sort((a,b)=>mn(a.de)-mn(b.de));let seg=[],cur=0;
-  prog.forEach(p=>{if(mn(p.de)>cur)seg.push({l:mn(p.de)-cur,c:''});seg.push({l:mn(p.a)-mn(p.de),c:p.mode==='Confort'?'--c-sol':'--c-achat'});cur=mn(p.a)});if(cur<1440)seg.push({l:1440-cur,c:''});
-  const fh=s=>s.replace(':00',' h').replace(':',' h ').replace(/^0/,'');
-  const strip=prog.length?`<div class="bs" aria-hidden="true">${seg.map(s=>`<i style="flex:${s.l} 1 0;${s.c?`background:var(${s.c})`:''}"></i>`).join('')}</div><div class="bs-t" aria-hidden="true"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div>
-    <div class="lk box">${prog.map(p=>`<span style="--c:var(${p.mode==='Confort'?'--c-sol':'--c-achat'})">${fh(p.de)} à ${fh(p.a)} : ${esc(p.mode)} ${p.temp} °C</span>`).join('')}<span style="--c:var(--bg2)">Le reste du temps : éteint</span></div>`:'<p class="sub" style="margin:0">Aucun programme enregistré.</p>';
-  const test=B.depuis?(B.jours_essai<7?`Test en cours : ${B.jours_essai} jour${B.jours_essai>1?'s':''} sur 7, depuis le ${new Date(B.depuis).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}.`:`Programme suivi depuis le ${new Date(B.depuis).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}.`):'';
-  const LB={ok:'OK',attention:'À vérifier',attente:'En attente'},IK={ok:'ok',attention:'warn',attente:'wait'};
-  const ver=(B.verifs||[]).map(v=>`<div class="row"><div class="ico">${ni(IK[v.etat])}</div><div class="tx"><b>${esc(v.titre)} <span class="pill ${v.etat==='ok'?'st-ok':v.etat==='attention'?'st-hot':'st-wait'}">${LB[v.etat]}</span></b><span>${esc(v.detail)}</span></div></div>`).join('');
-  const rows=(B.jours||[]).filter(j=>!j.partiel).slice(-7).reverse().map(j=>`<tr><td>${new Date(j.date).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric'})}</td><td>${nf(j.matin)}</td><td>${nf(j.solaire)}</td><td>${nf(j.autre)}</td><td>${j.t7h==null?'–':nf(j.t7h,0)+' °'}</td><td>${j.tmax==null?'–':nf(j.tmax,0)+' °'}</td></tr>`).join('');
-  return enHead('Ballon',enWhen(A))+`<div class="grid">
-    <div class="card"><h2>Maintenant</h2>${N?`<div class="enhero"><b>${nf(N.t,0)}<small>°C</small></b><span>dans le ballon, relevé ${ago(N.ts)}${N.consigne!=null?`. Consigne actuelle ${nf(N.consigne,0)} °C`:''}</span></div>`:'<p class="sub" style="margin:0">Pas encore de relevé.</p>'}</div>
-    <div class="card"><h2>Programme</h2>${test?`<p class="sub" style="margin:0 0 12px">${test}</p>`:''}${strip}${(()=>{const K=B.consignes,D=B.desinfection;if(!K&&!D)return '';
-      return `<div class="kv" style="margin-top:12px">${K&&K.rechauffement!=null?`<span>Réchauffement</span><b>${nf(K.rechauffement,0)} °C${K.hysteresis!=null?`, relance sous ${nf(K.rechauffement-K.hysteresis,0)} °C`:''}</b>`:''}${K&&K.eco!=null?`<span>Éco</span><b>${nf(K.eco,0)} °C</b>`:''}${D?`<span>Désinfection</span><b>${esc(D.jour)} ${esc(fh(D.heure))}, ${nf(D.temp,0)} °C pendant ${D.duree_min} min</b>`:''}</div>`})()}</div>
-    <div class="card"><h2>Surveillance automatique</h2>${ver}<p class="sub">Contrôlé à chaque collecte. Les points à vérifier remontent aussi dans le Bilan.</p></div>
-    <div class="card"><h2>Température sur 7 jours</h2>${svgBallonT(B.serie,prog)}</div>
-    <div class="card"><h2>Consommation par créneau</h2>${svgBallonKwh(B.jours,B.creneaux)}<p class="sub" style="margin:6px 0 0">En kWh. Daikin arrondit sa mesure au kWh : à lire sur plusieurs jours.</p>
-     ${rows?`<details class="endet" style="margin-top:6px"><summary>Voir le tableau</summary><div class="et-wrap"><table class="et"><tr><th>Jour</th><th>${esc((B.creneaux||{}).matin||'4 h-8 h')}</th><th>${esc((B.creneaux||{}).solaire||'12 h-16 h')}</th><th>Autres</th><th>À 7 h</th><th>Max</th></tr>${rows}</table></div></details>`:''}</div>
-   </div>`;
-}
-function viewEnPieces(){
-  const g=enGate('Pièces');if(g)return g;
-  const A=ED.app,C=ED.cfg,R=A.confort||[];
-  let conf='<p class="sub" style="margin:0">Aucune mesure de pièce : importe un export X-Sense ci-dessous.</p>';
-  if(R.length){
-    const vals=R.flatMap(c=>[c.min,c.max]).filter(v=>v!=null),lo=Math.floor(Math.min(...vals)),hi=Math.ceil(Math.max(...vals)),pc=v=>(v-lo)/Math.max(1,hi-lo)*100;
-    const row=c=>{const e=c.nuit!=null&&c.consigne!=null?c.nuit-c.consigne:null,pl=e==null?'':`<span class="pill ${e>.3?'st-hot':e<-.3?'st-cold':'st-ok'}">${e>0?'+':e<0?'−':''}${nf(Math.abs(e))} °C</span>`,hum=c.hum==null?'':c.hum>60?`Humidité <b>${nf(c.hum,0)} %</b> (élevée)`:c.hum<40?`Humidité <b>${nf(c.hum,0)} %</b> (basse)`:`Humidité ${nf(c.hum,0)} %`;
-      return `<div class="pr"><div class="pr-h"><b>${esc(c.nom)}</b><span class="pr-n">${nf(c.nuit)} °<small>la nuit</small></span></div>
-       ${c.min!=null&&c.max!=null?`<div class="pr-b" aria-hidden="true"><i style="left:${pc(c.min)}%;width:${pc(c.max)-pc(c.min)}%"></i>${c.nuit!=null?`<u style="left:${pc(c.nuit)}%"></u>`:''}</div>`:''}
-       <div class="pr-f">${c.matin!=null||c.soir!=null?`<span>Matin <b>${nf(c.matin)} °C</b> · Soir <b>${nf(c.soir)} °C</b></span>`:''}<span>7 jours : ${nf(c.min)} à ${nf(c.max)} °C</span><span>${hum}${c.hum_48h!=null&&c.hum_48h>65?` <span class="pill st-hot">À aérer · ${nf(c.hum_48h,0)} % ces 48 h</span>`:''}</span>${c.plage?`<span>Plage ${nf(c.plage[0])}–${nf(c.plage[1])} ° ${c.dans_plage!=null?`<span class="pill ${c.dans_plage>=90?'st-ok':c.dans_plage>=60?'st-wait':'st-hot'}">${nf(c.dans_plage,0)} % du temps dedans</span>`:''}</span>`:c.consigne!=null?`<span>Consigne ${nf(c.consigne)} ° ${pl}</span>`:'<span>Sans consigne</span>'}</div></div>`};
-    const grp=(C.zones||[]).map(z=>({n:z.nom,r:R.filter(c=>c.zone===z.id)})).concat([{n:'Autres pièces',r:R.filter(c=>!(C.zones||[]).some(z=>z.id===c.zone))}]).filter(x=>x.r.length);
-    conf=grp.map(x=>`<div class="pz"><h3>${esc(x.n)}</h3>${x.r.map(row).join('')}</div>`).join('')+`<p class="sub">Nuit : moyenne de ${C.fenetre_analyse.debut} h à ${C.fenetre_analyse.fin} h, sans soleil ni cuisine. Matin : 6 h à 8 h. Soir : 19 h à 22 h. Plage de confort : ${nf((C.plage_confort||[18.5,20.5])[0])} à ${nf((C.plage_confort||[18.5,20.5])[1])} °C. Humidité conseillée : 40 à 60 %, à aérer au-delà de 65 %.</p>`;
-  }
-  return enHead('Pièces',enWhen(A))+`<div class="grid"><div class="card"><h2>Confort des 7 derniers jours</h2>${conf}</div>${enImportCard(C,A)}</div>`;
+function viewEnMaison(){
+  const g=enGate('Maison');if(g)return g;
+  const A=ED.app,C=ED.cfg;
+  return enHead('Maison',enWhen(A))+`<div class="grid">${enPiecesCard(A,C)}${enBallonCard(A)}${enChauffageCard(A,C)}${enJournalCard(C)}</div>`;
 }
 function viewEnReglages(){
-  const C=ED&&ED.cfg;
-  return enHead('Réglages','Loi d’eau, pièces et connexion')+`<div class="grid">${C?enSettingsCard(C):''}${C?`<details class="endet"><summary>Connexion au dépôt</summary>${enSetupCard()}</details>`:enSetupCard()}</div>`;
+  const C=ED&&ED.cfg,A=ED&&ED.app;
+  const plus=C?`<details class="endet"><summary>Importer un export X-Sense à la main</summary>${enImportCard(C,A)}</details>${A?enCopLink(C):''}`:'';
+  return enHead('Réglages','Loi d’eau, pièces et connexion')+`<div class="grid">${C?enSettingsCard(C):''}${plus}${C?`<details class="endet"><summary>Connexion au dépôt</summary>${enSetupCard()}</details>`:enSetupCard()}</div>`;
 }
 function enImportCard(C,A){
   const P=C.pieces||[];
@@ -1965,7 +1842,6 @@ async function enAction(act,id){
       saveEN();ED=null;saveED();go('en_bilan');await enRefresh(true);break}
     case 'enOff':if(confirm('Déconnecter l’onglet Énergie sur cet appareil ?')){EN={};ED=null;saveEN();saveED();render()}break;
     case 'enPer':enPer=id==='mois'?'mois':+id;render();break;
-    case 'enDay':enDay=id;render();break;
     case 'enRefresh':toast('Lecture des données…');await enRefresh(true);break;
     case 'enAddP':enReadForm(ED.cfg);ED.cfg.pieces.push({id:'p'+Date.now().toString(36),nom:'Chambre',zone:(ED.cfg.zones[0]||{}).id,consigne:19});render();break;
     case 'enDelP':enReadForm(ED.cfg);ED.cfg.pieces.splice(+id,1);render();break;
